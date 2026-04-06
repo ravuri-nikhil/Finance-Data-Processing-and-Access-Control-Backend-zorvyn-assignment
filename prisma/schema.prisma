@@ -1,0 +1,71 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+enum Role {
+  VIEWER
+  ANALYST
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum RecordType {
+  INCOME
+  EXPENSE
+}
+
+model User {
+  id             String           @id @default(uuid())
+  name           String
+  email          String           @unique
+  passwordHash   String
+  role           Role             @default(VIEWER)
+  status         UserStatus       @default(ACTIVE)
+  lastLoginAt    DateTime?
+  createdRecords FinancialRecord[] @relation("RecordCreatedBy")
+  updatedRecords FinancialRecord[] @relation("RecordUpdatedBy")
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@index([role])
+  @@index([status])
+  @@map("users")
+}
+
+model FinancialRecord {
+  id          String     @id @default(uuid())
+  amount      Decimal
+  type        RecordType
+  category    String
+  date        DateTime
+  notes       String?
+  deletedAt   DateTime?
+  createdById String
+  createdBy   User       @relation("RecordCreatedBy", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  updatedById String?
+  updatedBy   User?      @relation("RecordUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@index([date])
+  @@index([type])
+  @@index([category])
+  @@index([deletedAt])
+  @@index([createdById])
+  @@index([updatedById])
+  @@map("financial_records")
+}
