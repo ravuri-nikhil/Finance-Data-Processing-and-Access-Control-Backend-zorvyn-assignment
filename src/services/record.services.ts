@@ -51,7 +51,6 @@ export const getRecordsLogic = async (query: any) => {
   if (category) {
     where.category = {
       equals: category,
-      mode: "insensitive",
     };
   }
 
@@ -70,7 +69,6 @@ export const getRecordsLogic = async (query: any) => {
   if (search) {
     where.notes = {
       contains: search,
-      mode: "insensitive",
     };
   }
 

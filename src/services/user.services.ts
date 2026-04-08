@@ -48,8 +48,8 @@ export const getUsersLogic = async (query: any) => {
 
   if (search) {
     where.OR = [
-      { name: { contains: search, mode: "insensitive" } },
-      { email: { contains: search, mode: "insensitive" } },
+      { name: { contains: search } },
+      { email: { contains: search } },
     ];
   }
 

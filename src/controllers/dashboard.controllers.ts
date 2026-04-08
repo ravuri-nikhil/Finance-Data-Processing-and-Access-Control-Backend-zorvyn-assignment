@@ -50,11 +50,14 @@ export const getTrends = catchAsync(async (req: Request, res: Response) => {
   const query: {
     fromDate?: string;
     toDate?: string;
+    trendMonths?: string;
   } = {};
 
   if (typeof req.query.fromDate === "string")
     query.fromDate = req.query.fromDate;
   if (typeof req.query.toDate === "string") query.toDate = req.query.toDate;
+  if (typeof req.query.trendMonths === "string")
+    query.trendMonths = req.query.trendMonths;
 
   const result = await getTrendsLogic(query);
 

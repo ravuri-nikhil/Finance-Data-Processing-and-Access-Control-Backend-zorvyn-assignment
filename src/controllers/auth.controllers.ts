@@ -12,7 +12,8 @@ const login = catchAsync(async (req: Request, res: Response) => {
 });
 
 const me = catchAsync(async (req: Request, res: Response) => {
-  res.status(200).json(new ApiResponse(200, req.user, "User fetched"));
+  const { passwordHash, ...safeUser } = req.user!;
+  res.status(200).json(new ApiResponse(200, safeUser, "User fetched"));
 });
 
 export { login, me };

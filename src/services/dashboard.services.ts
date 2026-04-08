@@ -33,7 +33,7 @@ const buildDateFilter = (
 };
 
 const decimalToString = (value: Prisma.Decimal | null | undefined): string => {
-  if (!value) return "0";
+  if (value == null) return "0";
   return value.toString();
 };
 
@@ -41,6 +41,41 @@ const buildWhere = (dateFilter?: DateFilter) => ({
   deletedAt: null as null,
   ...(dateFilter ? { date: dateFilter } : {}),
 });
+
+const aggregateMonthlyTrends = (
+  records: { date: Date; amount: Prisma.Decimal; type: string }[]
+) => {
+  const monthlyMap = new Map<
+    string,
+    {
+      month: string;
+      income: Prisma.Decimal;
+      expense: Prisma.Decimal;
+    }
+  >();
+
+  for (const record of records) {
+    const month = record.date.toISOString().slice(0, 7);
+
+    const current = monthlyMap.get(month) ?? {
+      month,
+      income: new Prisma.Decimal(0),
+      expense: new Prisma.Decimal(0),
+    };
+
+    if (record.type === "INCOME") {
+      current.income = current.income.add(record.amount);
+    } else {
+      current.expense = current.expense.add(record.amount);
+    }
+
+    monthlyMap.set(month, current);
+  }
+
+  return [...monthlyMap.values()].sort((a, b) =>
+    a.month.localeCompare(b.month)
+  );
+};
 
 export const getSummaryLogic = async (query: {
   fromDate?: string;
@@ -51,6 +86,10 @@ export const getSummaryLogic = async (query: {
   const where = buildWhere(dateFilter);
 
   const trendMonths = query.trendMonths ? Number(query.trendMonths) : 6;
+
+  const trendStartDate = new Date();
+  trendStartDate.setMonth(trendStartDate.getMonth() - trendMonths);
+  const trendWhere = buildWhere({ gte: trendStartDate });
 
   const [incomeAgg, expenseAgg, categoryTotals, recentActivity, trendRecords] =
     await Promise.all([
@@ -86,7 +125,7 @@ export const getSummaryLogic = async (query: {
         },
       }),
       prisma.financialRecord.findMany({
-        where,
+        where: trendWhere,
         select: {
           date: true,
           amount: true,
@@ -104,42 +143,12 @@ export const getSummaryLogic = async (query: {
     totalAmount: decimalToString(item._sum.amount),
   }));
 
-  const monthlyMap = new Map<
-    string,
-    {
-      month: string;
-      income: Prisma.Decimal;
-      expense: Prisma.Decimal;
-    }
-  >();
-
-  for (const record of trendRecords) {
-    const month = record.date.toISOString().slice(0, 7);
-
-    const current = monthlyMap.get(month) ?? {
-      month,
-      income: new Prisma.Decimal(0),
-      expense: new Prisma.Decimal(0),
-    };
-
-    if (record.type === "INCOME") {
-      current.income = current.income.add(record.amount);
-    } else {
-      current.expense = current.expense.add(record.amount);
-    }
-
-    monthlyMap.set(month, current);
-  }
-
-  const monthlyTrends = [...monthlyMap.values()]
-    .sort((a, b) => a.month.localeCompare(b.month))
-    .slice(-trendMonths)
-    .map((item) => ({
-      month: item.month,
-      income: item.income.toString(),
-      expense: item.expense.toString(),
-      net: item.income.minus(item.expense).toString(),
-    }));
+  const monthlyTrends = aggregateMonthlyTrends(trendRecords).map((item) => ({
+    month: item.month,
+    income: item.income.toString(),
+    expense: item.expense.toString(),
+    net: item.income.minus(item.expense).toString(),
+  }));
 
   return {
     totalIncome: totalIncome.toString(),
@@ -175,9 +184,19 @@ export const getRecentActivityLogic = async (query: {
 export const getTrendsLogic = async (query: {
   fromDate?: string;
   toDate?: string;
+  trendMonths?: string;
 }) => {
   const dateFilter = buildDateFilter(query.fromDate, query.toDate);
-  const where = buildWhere(dateFilter);
+
+  let where;
+  if (dateFilter) {
+    where = buildWhere(dateFilter);
+  } else {
+    const trendMonths = query.trendMonths ? Number(query.trendMonths) : 6;
+    const trendStartDate = new Date();
+    trendStartDate.setMonth(trendStartDate.getMonth() - trendMonths);
+    where = buildWhere({ gte: trendStartDate });
+  }
 
   const records = await prisma.financialRecord.findMany({
     where,
@@ -188,39 +207,10 @@ export const getTrendsLogic = async (query: {
     },
   });
 
-  const monthlyMap = new Map<
-    string,
-    {
-      month: string;
-      income: Prisma.Decimal;
-      expense: Prisma.Decimal;
-    }
-  >();
-
-  for (const record of records) {
-    const month = record.date.toISOString().slice(0, 7);
-
-    const current = monthlyMap.get(month) ?? {
-      month,
-      income: new Prisma.Decimal(0),
-      expense: new Prisma.Decimal(0),
-    };
-
-    if (record.type === "INCOME") {
-      current.income = current.income.add(record.amount);
-    } else {
-      current.expense = current.expense.add(record.amount);
-    }
-
-    monthlyMap.set(month, current);
-  }
-
-  return [...monthlyMap.values()]
-    .sort((a, b) => a.month.localeCompare(b.month))
-    .map((item) => ({
-      month: item.month,
-      income: item.income.toString(),
-      expense: item.expense.toString(),
-      net: item.income.minus(item.expense).toString(),
-    }));
+  return aggregateMonthlyTrends(records).map((item) => ({
+    month: item.month,
+    income: item.income.toString(),
+    expense: item.expense.toString(),
+    net: item.income.minus(item.expense).toString(),
+  }));
 };
