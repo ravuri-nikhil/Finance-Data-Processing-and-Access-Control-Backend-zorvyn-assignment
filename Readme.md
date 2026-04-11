@@ -2,6 +2,10 @@
 
 A backend system for a finance dashboard that supports authentication, role-based access control, financial record management, and dashboard summary analytics.
 
+## Api Documentation
+
+[Postman api documentation](https://documenter.getpostman.com/view/47069931/2sBXitCn4n)
+
 ## Tech Stack
 
 - Node.js
